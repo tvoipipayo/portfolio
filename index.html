@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wanor</title>
+    <style>
+        :root { 
+            --purple: #bc13fe; 
+            --cyan: #00f0ff; 
+            --bg: #05010f; 
+            --glass: rgba(15, 5, 25, 0.85);
+        }
+        
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: var(--purple); border-radius: 10px; box-shadow: 0 0 10px var(--purple); }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; scroll-behavior: smooth; }
+
+        body { 
+            background: var(--bg); color: #fff; font-family: 'Courier New', monospace;
+            display: flex; flex-direction: column; align-items: center;
+            overflow-x: hidden; cursor: crosshair; padding-bottom: 60px;
+        }
+
+        /* Частицы на фоне */
+        #canvas-bg { position: fixed; top: 0; left: 0; z-index: -1; opacity: 0.25; }
+
+        /* Навигационная панель */
+        nav {
+            position: fixed; top: 20px; width: 90%; max-width: 600px;
+            background: var(--glass); backdrop-filter: blur(12px);
+            border: 1px solid var(--purple); border-radius: 50px;
+            padding: 12px 25px; display: flex; justify-content: space-around;
+            align-items: center; box-shadow: 0 0 20px rgba(188, 19, 254, 0.3); z-index: 1000;
+        }
+
+        nav a, .nav-btn {
+            color: #fff; text-decoration: none; font-weight: bold;
+            font-size: 11px; text-transform: uppercase; cursor: pointer; background: none; border: none;
+        }
+        nav a:hover, .nav-btn:hover { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+
+        .container { width: 90%; max-width: 500px; margin-top: 110px; display: flex; flex-direction: column; gap: 20px; }
+
+        /* Карточки с Parallax Tilt */
+        .card { 
+            background: var(--glass); border: 1px solid var(--purple);
+            padding: 25px; border-radius: 16px; backdrop-filter: blur(10px); 
+            transition: transform 0.1s ease, border-color 0.3s; transform-style: preserve-3d;
+            position: relative;
+        }
+        .card:hover { border-color: var(--cyan); box-shadow: 0 0 15px rgba(0, 240, 255, 0.2); }
+
+        /* Анимация аватара */
+        .avatar-box { text-align: center; margin-bottom: 15px; }
+        .avatar { width: 110px; height: 110px; border-radius: 50%; border: 3px solid var(--cyan); transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .avatar:hover { transform: scale(1.15) rotate(5deg); box-shadow: 0 0 25px var(--cyan); }
+
+        h1 { color: var(--cyan); text-shadow: 0 0 10px var(--cyan); min-height: 1.2em; font-size: 24px; text-align: center; }
+        h2.section-title { color: var(--purple); text-shadow: 0 0 10px var(--purple); font-size: 20px; margin-top: 10px; text-align: center; }
+        
+        .btn { 
+            background: transparent; border: 1px solid var(--purple); color: #fff;
+            padding: 14px; width: 100%; border-radius: 8px; cursor: pointer;
+            margin: 8px 0; transition: 0.3s; font-weight: bold; font-family: inherit;
+            display: block; text-align: center; text-decoration: none;
+        }
+        .btn:hover { background: var(--purple); box-shadow: 0 0 15px var(--purple); transform: translateY(-2px); color: #fff; }
+
+        /* Ссылка на ТГ кнопкой */
+        .btn-tg {
+            border-color: #0088cc;
+            background: rgba(0, 136, 204, 0.05);
+        }
+        .btn-tg:hover {
+            background: #0088cc;
+            box-shadow: 0 0 20px #0088cc;
+        }
+
+        /* Тарифная сетка */
+        .tariff-item {
+            background: rgba(0,0,0,0.3); border-left: 4px solid var(--cyan);
+            padding: 15px; border-radius: 6px; margin-top: 15px;
+        }
+        .tariff-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; }
+        .price { color: #00ff66; text-shadow: 0 0 5px #00ff66; }
+
+        /* Toast уведомления */
+        .toast { 
+            position: fixed; bottom: 20px; right: 20px; background: var(--purple);
+            border: 1px solid var(--cyan); color: #fff; padding: 12px 25px; 
+            border-radius: 8px; display: none; z-index: 2000; font-size: 12px;
+            box-shadow: 0 0 15px var(--purple); animation: fadeIn 0.3s;
+        }
+
+        /* Кнопка наверх */
+        #topBtn { 
+            position: fixed; bottom: 20px; left: 20px; display: none; 
+            width: 40px; height: 40px; background: var(--cyan); color: #000; 
+            border-radius: 50%; cursor: pointer; text-align: center; line-height: 40px; 
+            font-weight: bold; z-index: 1000; box-shadow: 0 0 10px var(--cyan);
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <!-- Фон с частицами -->
+    <canvas id="canvas-bg"></canvas>
+    
+    <!-- Кнопка Наверх -->
+    <div id="topBtn" onclick="window.scrollTo(0,0)">▲</div>
+    
+    <!-- Кастомный неоновый Toast -->
+    <div id="toast" class="toast">Система: Данные скопированы!</div>
+
+    <!-- Навбар с рабочими ссылками -->
+    <nav>
+        <a href="#profile-section">Главная</a>
+        <a href="#tariffs-section">Тарифы</a>
+        <a href="#stack-section">Стек</a>
+        <button class="nav-btn" onclick="toggleAudio()">🎵 Эмбиент</button>
+    </nav>
+
+    <div class="container">
+        
+        <!-- Секция Профиля -->
+        <div class="card" id="profile-section">
+            <div class="avatar-box">
+                <img src="https://api.dicebear.com/7.x/pixel-art/svg?seed=4" class="avatar" alt="avatar">
+            </div>
+            <!-- Typing эффект -->
+            <h1 id="typing-text"></h1>
+            <!-- Генератор приветствия -->
+            <p id="greeting" style="text-align:center; margin: 10px 0; color:#aaa; font-size:13px;"></p>
+            
+            <!-- Прямая связь с тобой через ТГ -->
+            <a href="https://t.me/xenazwe" target="_blank" class="btn btn-tg">💬 Telegram</a>
+            
+            <button class="btn" onclick="copyAction('TY3xYourWalletAddress89aB')">👛 Скопировать Кошелёк</button>
+            <button class="btn" style="border-color: var(--cyan);" onclick="copyUrl()">🔗 Поделиться профилем</button>
+        </div>
+
+        <!-- Секция тарифов -->
+        <div class="card" id="tariffs-section">
+            <h2 class="section-title">💼 Мои Тарифы</h2>
+            
+            <div class="tariff-item">
+                <div class="tariff-header">
+                    <span>Пакет [ START ]</span>
+                    <span class="price">$100</span>
+                </div>
+                <p style="font-size:12px; color:#bbb; margin-top:5px;">Разработка одностраничного сайта, базовый дизайн, адаптация под смартфоны.</p>
+                <a href="https://t.me/xenazwe" target="_blank" style="font-size:11px; color:var(--cyan); text-decoration:none; display:inline-block; margin-top:8px;">Заказать тариф ➔</a>
+            </div>
+
+            <div class="tariff-item" style="border-left-color: var(--purple);">
+                <div class="tariff-header">
+                    <span>Пакет [ ULTRA ]</span>
+                    <span class="price">$250</span>
+                </div>
+                <p style="font-size:12px; color:#bbb; margin-top:5px;">Сложный многостраничник или воронка, кастомная анимация, SEO-оптимизация кода.</p>
+                <a href="https://t.me/xenazwe" target="_blank" style="font-size:11px; color:var(--cyan); text-decoration:none; display:inline-block; margin-top:8px;">Заказать тариф ➔</a>
+            </div>
+        </div>
+
+        <!-- Дополнительный контент: Стек -->
+        <div class="card" id="stack-section">
+            <!-- Scramble-текст при наведении -->
+            <h2 class="section-title" onmouseover="scrambleText(this)" data-value="💻 ТЕХНОЛОГИИ">💻 ТЕХНОЛОГИИ</h2>
+            <div style="font-size: 13px; color: #aaa; text-align: center; margin-top: 15px; line-height: 1.6;">
+                <span style="color:var(--cyan)">Frontend:</span> HTML5 / CSS3 / JavaScript (ES6)<br>
+                <span style="color:var(--purple)">Design:</span> UI/UX в Figma / Photoshop<br>
+                <span style="color:#00ff66">CMS & Скрипты:</span> Node.js / WordPress / Tilda
+            </div>
+        </div>
+
+        <!-- Ретро-футер -->
+        <footer style="text-align: center; font-size: 11px; color: #443566; margin-top: 30px;">
+            <p>Счётчик посещений: <span id="counter">2481</span></p>
+            <p style="margin-top:5px;">Разработчик: @xenazwe // 2026</p>
+        </footer>
+    </div>
+
+    <!-- Аудио эмбиент -->
+    <audio id="audio" loop src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3"></audio>
+
+    <script>
+        // Набор текста (Typing Effect)
+        const text = "Xenazwe // Web Freelance";
+        let idx = 0;
+        function type() {
+            if (idx < text.length) {
+                document.getElementById('typing-text').innerHTML += text.charAt(idx);
+                idx++; setTimeout(type, 80);
+            }
+        }
+        window.onload = () => { type(); randomCounter(); };
+
+        // Динамическое приветствие по времени суток
+        const hour = new Date().getHours();
+        document.getElementById('greeting').innerText = hour < 6 ? "⚡ Ночной кодинг в разгаре" : hour < 12 ? "🌅 Доброе утро, заказчик!" : hour < 18 ? "💻 На связи, готов к проектам" : "🌙 Продуктивного вечера!";
+
+        // Parallax 3D Эффект на карточках
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const { left, top, width, height } = card.getBoundingClientRect();
+                const x = (e.clientX - left) / width - 0.5;
+                const y = (e.clientY - top) / height - 0.5;
+                card.style.transform = `perspective(1000px) rotateY(${x * 12}deg) rotateX(${y * -12}deg)`;
+            });
+            card.addEventListener('mouseleave', () => card.style.transform = `none`);
+        });
+
+        // Эффект Scramble (Глюк текста при наведении)
+        function scrambleText(element) {
+            const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#@$";
+            let iterations = 0;
+            const interval = setInterval(() => {
+                element.innerText = element.innerText.split("").map((letter, index) => {
+                    if(index < iterations) return element.dataset.value[index];
+                    return letters[Math.floor(Math.random() * 36)];
+                }).join("");
+                if(iterations >= element.dataset.value.length) clearInterval(interval);
+                iterations += 1 / 3;
+            }, 30);
+        }
+
+        // Плашка всплывающего уведомления
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            if(msg) t.innerText = msg;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 2500);
+        }
+
+        // Функции кнопок
+        function copyAction(wallet) {
+            navigator.clipboard.writeText(wallet);
+            showToast("Система: Адрес кошелька скопирован!");
+        }
+        function copyUrl() {
+            navigator.clipboard.writeText(window.location.href);
+            showToast("Система: Ссылка на профиль скопирована!");
+        }
+
+        // Музыкальный плеер
+        function toggleAudio() {
+            const a = document.getElementById('audio');
+            a.paused ? a.play() : a.pause();
+            showToast(a.paused ? "Звук отключен" : "Воспроизведение кибер-эмбиента");
+        }
+
+        // Кнопка Наверх (появление при прокрутке)
+        window.onscroll = () => {
+            document.getElementById('topBtn').style.display = window.scrollY > 400 ? 'block' : 'none';
+        };
+
+        // Фейк-счетчик
+        function randomCounter() {
+            const current = parseInt(document.getElementById('counter').innerText);
+            document.getElementById('counter').innerText = current + Math.floor(Math.random() * 5);
+        }
+
+        // Движок летающих неоновых частиц
+        const canvas = document.getElementById('canvas-bg'); const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        let pArray = [];
+        for(let i=0; i<60; i++) pArray.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*1.5 + 0.5, speed: Math.random()*0.4 + 0.1});
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#00f0ff";
+            pArray.forEach(p => {
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+                p.y -= p.speed; if(p.y < 0) p.y = canvas.height;
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+
+        // Скрытая пасхалка в консоли разработчика
+        console.log("%c [XENAZWE SYSTEM] Ядро запущено. Связь через Telegram: @xenazwe", "color: #00f0ff; font-size: 14px; font-weight: bold;");
+    </script>
+</body>
+</html>
